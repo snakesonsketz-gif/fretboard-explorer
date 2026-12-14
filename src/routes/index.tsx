@@ -227,6 +227,7 @@ export function Workstation() {
   const [cagedOn, setCagedOn] = useState(false);
   const [cagedLayer, setCagedLayer] = useState<"chord" | "scale" | "arpeggio">("chord");
   const [cagedIdx, setCagedIdx] = useState(0);
+  const [cagedOutline, setCagedOutline] = useState(false);
   const [posWin, setPosWin] = useState<{ start: number; size: number } | null>(null);
   const [pathway, setPathway] = useState<Pathway>("none");
   const [pathPair, setPathPair] = useState(0);
@@ -280,6 +281,10 @@ export function Workstation() {
     return g;
   }, [overlay]);
   const editable = !cagedOn || cagedLayer === mode;
+  const cagedOutlineShape =
+    cagedOutline && cagedPos && cagedLayer === "chord" && !useParent
+      ? formShapeFor(tuning, cagedPos, new Set(degreesToPitchClasses(cagedChord)))?.shape
+      : undefined;
   const cagedScaleWin = cagedPos && cagedLayer !== "chord" ? scaleWindow(cagedPos, fretFrom, fretTo) : null;
   const focus = cagedPos
     ? { from: cagedScaleWin?.from ?? cagedPos.from, to: cagedScaleWin?.to ?? cagedPos.to, label: `${cagedPos.form} shape` }
@@ -445,11 +450,14 @@ export function Workstation() {
     const marked = all.filter((v) => isMarkedImpossible(impossible, v.shape, tuning.id)).map((v) => ({ ...v, level: "impossible" as VoicingLevel, marked: true }));
     return [...all.filter((v) => !isMarkedImpossible(impossible, v.shape, tuning.id)).map((v) => ({ ...v, marked: false })), ...marked];
   }, [mode, tuning, root.pc, degrees, bassMode, impossible]);
+  const [fromFirst, setFromFirst] = useState(false);
   const voicings = useMemo(() => {
-    if (!placement.some((p) => p !== null)) return allVoicings;
+    const low = (sh: (number | null)[]) => Math.min(...sh.map((f) => (f === null ? 99 : f)));
+    const sortLow = <T extends { shape: (number | null)[] }>(l: T[]) => (fromFirst ? [...l].sort((a, b) => low(a.shape) - low(b.shape)) : l);
+    if (!placement.some((p) => p !== null)) return sortLow(allVoicings);
     const degPc = (d: string) => (degrees.includes(d as Degree) ? pcOf(d as Degree) : null);
-    return allVoicings.filter((v) => matchesPlacement(v.shape, placement, tuning, root.pc, degPc));
-  }, [allVoicings, placement, degrees, tuning, root.pc]);
+    return sortLow(allVoicings.filter((v) => matchesPlacement(v.shape, placement, tuning, root.pc, degPc)));
+  }, [allVoicings, placement, degrees, tuning, root.pc, fromFirst]);
   // A new tuning (different strings) starts with no placement.
   useEffect(() => setPlacement([]), [tuning.id]);
   useEffect(() => {
@@ -895,7 +903,7 @@ export function Workstation() {
             </div>
           ) : null}
           <Fretboard
-            shape={markMode ? userShape : pat ? undefined : shape}
+            shape={markMode ? userShape : pat ? undefined : cagedOutlineShape ?? shape}
             fingers={!markMode && !pat && shapeFingers ? shapeFingers.fingers : undefined}
             tuning={tuning}
             root={root}
@@ -1194,6 +1202,9 @@ export function Workstation() {
                       {l === "chord" ? "Chord tones" : l === "scale" ? `+ ${scale.name}` : `+ ${arp.name}`}
                     </Button>
                   ))}
+                  <Button size="sm" variant={cagedOutline ? "default" : "secondary"} aria-pressed={cagedOutline} className="h-7 px-2 text-xs" onClick={() => { setCagedOutline((v) => !v); setCagedLayer("chord"); }}>
+                    Shape only
+                  </Button>
                   <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => { setFretFrom(cagedPos.from); setFretTo(Math.max(cagedPos.from + 3, cagedPos.to)); }}>
                     Set fret range to this position
                   </Button>
@@ -1399,6 +1410,7 @@ export function Workstation() {
                 </p>
                 <Button size="sm" variant={bassMode === "root" ? "default" : "secondary"} onClick={() => setBassMode("root")}>Root in bass</Button>
                 <Button size="sm" variant={bassMode === "any" ? "default" : "secondary"} onClick={() => setBassMode("any")}>Inversions too</Button>
+                <Button size="sm" variant={fromFirst ? "default" : "secondary"} aria-pressed={fromFirst} onClick={() => setFromFirst((v) => !v)}>From fret 1 up</Button>
                 {shape ? <Button size="sm" variant="ghost" onClick={() => { setShapeIdx(null); setPin(null); }}>Show all notes</Button> : null}
                 {dev && shape ? (
                   <Button

@@ -74,3 +74,5 @@ Approved order: tests → tabs → shared timing engine → chord sequencer → 
 - Tested over all 84 tonic × mode combinations: Ionian→D, Dorian→C, Mixolydian→G exact; Phrygian→A, Aeolian→E one fret off; Lydian→G (+2) and Locrian→C (+3) do not hold on the D string (closest: Lydian→A, Locrian→E −1). The existing CAGED system is untouched (only `FORMS` is now exported).
 - Next: 1n, build 66.
 - 1m follow-up: Shapes tab marks Lydian and Locrian "outside the pattern"; the other five run C, A, G, E, D in order of their step (tested).
+
+- [x] CAGED "Shape only" outline + shapes list "From fret 1 up" order
