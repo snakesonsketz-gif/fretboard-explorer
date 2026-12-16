@@ -8,11 +8,17 @@ import { TUNINGS } from "@/lib/fretboard";
 import { tabTuning } from "@/lib/tabs/model";
 import { CLAIMED, DEFAULT_ANCHOR, STRING_NAMES, anchorsSupporting, checkClaim, inCagedPattern, modeFormula, modeRelations, modeShapeNotes, type ClaimStatus } from "@/lib/modeShapes";
 import { cn } from "@/lib/utils";
+import { compareModes, fullCagedCycle } from "@/lib/modeComparison";
+import { rootByName, spellDegree } from "@/lib/theory";
 
 export const Route = createFileRoute("/modeshapes")({
   head: () => ({ meta: [
     { title: "Mode shapes — Fretlab" },
     { name: "description", content: "Play every mode from the same note and see which CAGED shape it sits on — with the exact fret offsets, intervals and degrees." },
+    { property: "og:title", content: "Mode shapes — Fretlab" },
+    { property: "og:description", content: "Compare modes side by side or overlapped and follow the full C–A–G–E–D sequence." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
   ] }),
   component: ModeShapesPage,
 });
@@ -38,6 +44,10 @@ function ModeShapesPage() {
   const [anchor, setAnchor] = useState(DEFAULT_ANCHOR);
   const [showAnchor, setShowAnchor] = useState(false);
   const [formPick, setFormPick] = useState<CagedForm | null>(null);
+  const [compareId, setCompareId] = useState("ionian");
+  const [compareLayout, setCompareLayout] = useState<"side" | "overlap">("side");
+  const [relative, setRelative] = useState(false);
+  const [fullCycle, setFullCycle] = useState(false);
 
   const rel = useMemo(() => modeRelations(tonic, modeId, anchor)!, [tonic, modeId, anchor]);
   const form = formPick ?? CLAIMED[modeId]!;
@@ -61,6 +71,24 @@ function ModeShapesPage() {
   const to = Math.min(24, Math.max(12, cur.to + 3));
   const hear = (s: number, f: number) => { const open = tt.midis[s]; if (open !== undefined) pluck(open + f); };
   const sorted = rel.rels.slice().sort((a, b) => a.from - b.from);
+  const cycle = fullCagedCycle(tonic, modeId);
+  const comparison = compareModes(tonic, modeId, compareId, relative);
+  const comparisonFrom = fullCycle ? Math.max(0, cycle[0]!.from - 1) : Math.max(0, cur.from - 1);
+  const comparisonTo = Math.min(24, fullCycle ? cycle[4]!.to + 1 : cur.to + 1);
+  const window = { ...cur, from: comparisonFrom + 1, to: comparisonTo - 1 };
+  const aNotes = modeShapeNotes(std, tonic, modeId, window);
+  const bNotes = modeShapeNotes(std, comparison.tonicB, compareId, window);
+  const aDots: NeckDot[] = aNotes.map((n) => ({ s: n.string, fret: n.fret, label: n.label, tone: comparison.shared.includes(n.pc) ? "both" : "a", ring: n.isTonic }));
+  const bDots: NeckDot[] = bNotes.map((n) => ({ s: n.string, fret: n.fret, label: n.label, tone: comparison.shared.includes(n.pc) ? "both" : "b", ring: n.isTonic }));
+  const overlapDots: NeckDot[] = aDots.map((d) => {
+    const b = bDots.find((n) => n.s === d.s && n.fret === d.fret);
+    return { ...d, label: b && b.label !== d.label ? `${d.label}/${b.label}` : d.label, ring: d.ring || b?.ring };
+  });
+  overlapDots.push(...bDots.filter((d) => !aDots.some((n) => n.s === d.s && n.fret === d.fret)));
+  const notesText = (pcs: number[], rootPc = tonic, id = modeId) => pcs.length ? pcs.map((n) => {
+    const degree = modeFormula(id).find((f) => (rootPc + f.semis) % 12 === n);
+    return degree ? spellDegree(rootByName(TONICS[rootPc]!), degree.label) : TONICS[n];
+  }).join(" · ") : "None";
 
   return (
     <AppShell>
@@ -98,6 +126,45 @@ function ModeShapesPage() {
               </>
             ) : <span>D string by default</span>}
           </div>
+        </section>
+
+        <section className="panel space-y-3 p-3 sm:p-4" data-testid="mode-comparison">
+          <h3 className="font-display text-lg font-black">Compare modes</h3>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="text-sm font-semibold" htmlFor="compare-mode">Compare {NAME[modeId]} with</label>
+            <select id="compare-mode" value={compareId} onChange={(e) => setCompareId(e.target.value)} className="h-9 rounded-md border border-border bg-background px-2 text-sm">
+              {MODE_INFO.map((m) => <option key={m.id} value={m.id}>{NAME[m.id]}</option>)}
+            </select>
+            <div role="group" aria-label="Comparison relationship" className="flex gap-1">
+              {[false, true].map((v) => <button key={String(v)} type="button" aria-pressed={relative === v} onClick={() => setRelative(v)} className={cn("rounded-md border px-2 py-1.5 text-sm", relative === v ? "border-primary bg-primary/15" : "border-border")}>{v ? "Relative" : "Parallel"}</button>)}
+            </div>
+          </div>
+          <p className="text-xs text-muted-foreground">{relative ? "Same pitch collection, different starting notes." : "Same tonic, exact changed notes highlighted."} Both boards use the same fret range. White rings mark each mode’s tonic.</p>
+          <div className="flex flex-wrap gap-2">
+            <div role="group" aria-label="Comparison layout" className="flex gap-1">
+              <button type="button" aria-pressed={compareLayout === "side"} onClick={() => setCompareLayout("side")} className={cn("rounded-md border px-2 py-1.5 text-sm", compareLayout === "side" ? "border-primary bg-primary/15" : "border-border")}>Side by side</button>
+              <button type="button" aria-pressed={compareLayout === "overlap"} onClick={() => setCompareLayout("overlap")} className={cn("rounded-md border px-2 py-1.5 text-sm", compareLayout === "overlap" ? "border-primary bg-primary/15" : "border-border")}>Overlap</button>
+            </div>
+            <button type="button" aria-pressed={fullCycle} onClick={() => setFullCycle((v) => !v)} className={cn("rounded-md border px-2 py-1.5 text-sm", fullCycle ? "border-primary bg-primary/15" : "border-border")}>Full C–A–G–E–D</button>
+          </div>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+            <span style={{ color: "#38bdf8" }}>{TONICS[tonic]} {NAME[modeId]} only: {notesText(comparison.onlyA)}</span>
+            <span style={{ color: "#f472b6" }}>{TONICS[comparison.tonicB]} {NAME[compareId]} only: {notesText(comparison.onlyB, comparison.tonicB, compareId)}</span>
+            <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="inline-block h-3 w-3 rounded-full" style={{ background: "linear-gradient(90deg, #38bdf8 50%, #f472b6 50%)" }} />Shared: {notesText(comparison.shared)}</span>
+          </div>
+          <div className="flex flex-wrap gap-1" aria-label="Degree differences">
+            {comparison.degrees.map((d, i) => <span key={i} className={cn("rounded border px-2 py-1 font-mono text-xs", d.a !== d.b ? "border-amber-400/60 bg-amber-400/10 text-amber-200" : "border-border text-muted-foreground")}>{d.a === d.b ? d.a : `${d.a} ↔ ${d.b}`}</span>)}
+          </div>
+          {relative && <p className="text-xs text-muted-foreground">Degree formulas are measured from each mode’s own tonic; the notes remain shared.</p>}
+          {compareLayout === "side" ? <div className="grid min-w-0 gap-3 md:grid-cols-2">
+            <div className="min-w-0 space-y-1"><h4 className="text-sm font-semibold">{TONICS[tonic]} {NAME[modeId]}</h4><Neck midis={tt.midis} names={tt.names} from={comparisonFrom} to={comparisonTo} dots={aDots} onTap={hear} testId="comparison-a" ariaLabel={`${TONICS[tonic]} ${NAME[modeId]} comparison`} /></div>
+            <div className="min-w-0 space-y-1"><h4 className="text-sm font-semibold">{TONICS[comparison.tonicB]} {NAME[compareId]}</h4><Neck midis={tt.midis} names={tt.names} from={comparisonFrom} to={comparisonTo} dots={bDots} onTap={hear} testId="comparison-b" ariaLabel={`${TONICS[comparison.tonicB]} ${NAME[compareId]} comparison`} /></div>
+          </div> : <div className="min-w-0 space-y-1"><h4 className="text-sm font-semibold">{TONICS[tonic]} {NAME[modeId]} + {TONICS[comparison.tonicB]} {NAME[compareId]}</h4><Neck midis={tt.midis} names={tt.names} from={comparisonFrom} to={comparisonTo} dots={overlapDots} onTap={hear} testId="comparison-overlap" ariaLabel="Overlapping mode comparison" /><p className="text-xs text-muted-foreground">Shared notes appear once. Split labels read first mode / second mode.</p></div>}
+          {fullCycle && <div className="space-y-3" data-testid="full-caged-cycle">
+            <h4 className="text-sm font-semibold">{TONICS[tonic]} {NAME[modeId]} — complete C to D cycle of {parentName} major</h4>
+            <p className="text-xs text-muted-foreground">Letters name chord forms, not the mode tonic. Each board contains the entire mode inside that position; neighbouring positions share notes.</p>
+            {cycle.map((r) => <div key={r.form} className="space-y-1"><button type="button" onClick={() => setFormPick(r.form)} className="text-sm font-semibold underline underline-offset-4">{r.form}-shape · frets {Math.max(0, r.from - 1)}–{Math.min(24, r.to + 1)}</button><Neck midis={tt.midis} names={tt.names} from={Math.max(0, r.from - 1)} to={Math.min(24, r.to + 1)} dots={modeShapeNotes(std, tonic, modeId, r).map((n) => ({ s: n.string, fret: n.fret, label: n.label, tone: n.isTonic ? "both" : "a", ring: n.isTonic }))} onTap={hear} testId={`cycle-${r.form}`} ariaLabel={`${r.form}-shape full cycle`} /></div>)}
+          </div>}
         </section>
 
         <section className="panel space-y-2 p-3 sm:p-4" data-testid="shapes-verdict">

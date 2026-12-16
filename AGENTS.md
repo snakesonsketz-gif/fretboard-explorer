@@ -11,3 +11,4 @@
 
 - Jam visualization uses pitch-class roles from `jamVisualization.ts` for both layouts; only visible scale/arpeggio intersections are targets, so board layout and enharmonic spelling cannot change membership.
 - Extend the shared Neck renderer with opt-in Jam tones rather than duplicating it; other sections retain their existing dot treatments.
+- Mode Shapes comparisons use pitch classes and a shared fret window; full CAGED cycles advance C–A–G–E–D monotonically so relative/parallel membership and position order stay independent of labels.
