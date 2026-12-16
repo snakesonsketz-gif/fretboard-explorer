@@ -6,6 +6,7 @@ import { AppShell } from "@/components/AppShell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CagedMap, NoteChip, Stat, Step } from "@/components/CagedVisuals";
+import { CagedScalePositions } from "@/components/CagedScalePositions";
 import { BassPanel } from "@/components/BassPanel";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -228,6 +229,7 @@ export function Workstation() {
   const [cagedLayer, setCagedLayer] = useState<"chord" | "scale" | "arpeggio">("chord");
   const [cagedIdx, setCagedIdx] = useState(0);
   const [cagedOutline, setCagedOutline] = useState(false);
+  const [showScalePositions, setShowScalePositions] = useState(false);
   const [posWin, setPosWin] = useState<{ start: number; size: number } | null>(null);
   const [pathway, setPathway] = useState<Pathway>("none");
   const [pathPair, setPathPair] = useState(0);
@@ -980,6 +982,7 @@ export function Workstation() {
             <div className="flex flex-wrap items-center gap-1.5">
               <Switch id="caged" checked={cagedOn} onCheckedChange={(v) => { setCagedOn(v); setCagedIdx(0); if (v) setPosWin(null); }} aria-label="CAGED" />
               <Label htmlFor="caged" className="text-xs uppercase tracking-widest">CAGED</Label>
+              <Button size="sm" variant={showScalePositions ? "default" : "secondary"} aria-pressed={showScalePositions} className="h-7 px-2 text-xs" onClick={() => setShowScalePositions((v) => !v)}>Scale in every shape</Button>
               {cagedOn ? (
                 cagedAll.length === 0 ? (
                   <span className="text-xs text-muted-foreground">Needs a 6+ string tuning and a fret range that contains a form.</span>
@@ -999,6 +1002,10 @@ export function Workstation() {
                 )
               ) : null}
             </div>
+            {showScalePositions ? <CagedScalePositions tuning={tuning} root={root} degrees={cagedScale} chord={cagedChord}
+              positions={cagedAll} fretFrom={fretFrom} fretTo={fretTo} leftHanded={leftHanded} labelMode={labelMode}
+              preferFlats={preferFlatsFor(root)} showAllNotes={showAllNotes} altered={mode === "scale" && custom ? altered : undefined}
+              name={mode === "scale" && custom ? `custom (${detection.formula})` : scale.name} /> : null}
             {cagedOn && cagedAll.length > 0 ? (
               <div className="flex flex-wrap items-center gap-2 text-[11px]" data-testid="caged-legend">
                 <span className="uppercase tracking-widest text-muted-foreground">Legend</span>
