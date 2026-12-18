@@ -1,4 +1,7 @@
 import { modeFormula, modeRelations, type ModeFormRel } from "./modeShapes";
+import { connection, formShapeFor } from "./caged";
+import { TUNINGS } from "./fretboard";
+import { modeShapeNotes } from "./modeShapes";
 
 const pc = (n: number) => ((n % 12) + 12) % 12;
 
@@ -28,4 +31,22 @@ export function fullCagedCycle(tonic: number, mode: string): ModeFormRel[] {
     return { ...r, from, to: r.to + shift, rootFret: r.rootFret + shift,
       usesOpen: from === 0, wrapped: shift > 0 };
   });
+}
+
+/** Full-neck membership and exact same-string/same-fret handover points. */
+export function cagedShowcase(tonic: number, mode: string) {
+  const tuning = TUNINGS[0]!;
+  const positions = fullCagedCycle(tonic, mode);
+  const parentPc = modeRelations(tonic, mode)!.parentPc;
+  const pcs = new Set(modeFormula(mode).map((f) => pc(tonic + f.semis)));
+  const notes = new Map<string, ReturnType<typeof modeShapeNotes>[number]>();
+  const forms = positions.map((position) => {
+    modeShapeNotes(tuning, tonic, mode, position).forEach((n) => notes.set(`${n.string}:${n.fret}`, n));
+    return { position, chord: formShapeFor(tuning, position, new Set([0, 4, 7])) };
+  });
+  const transitions = positions.slice(0, -1).map((a, i) => {
+    const b = positions[i + 1]!;
+    return { from: a.form, to: b.form, shift: b.from - a.from, ...connection(tuning, pcs, a, b) };
+  });
+  return { forms, transitions, notes: [...notes.values()], parentPc };
 }

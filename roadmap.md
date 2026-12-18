@@ -13,6 +13,7 @@ Preserve all existing features (CAGED, customization, identifier, modes, playbac
 3. [x] Chord-to-Scale Overlay — chord tones (function colours), extensions (green, labelled 9/11/13, b3→#9 / b5→#11 over a chord that owns the letter), other scale tones (small grey: a half step above a guide tone). Scale view has an explicit "Over" chord: the scale's own chord (default) / the Chords-tab chord / off; CAGED scale & arpeggio layers and the Tensions panel use the same overlay. Fixed: scale view used to be coloured against a hidden Chords-tab chord. Tests: tests/overlay.test.ts.
 4. [x] Mode Comparison — Mode Shapes selectable parallel/relative comparisons, side-by-side and overlap, pitch-class differences and degree changes; full C–A–G–E–D cycle option. Automated and browser validation tracked in this pass.
 5. [ ] Connected Shape Navigator — move between positions without losing your place in the scale.
+   - [x] Shapes: extra full-neck CAGED showcase with actual chord outlines, root anchors, ordered position selection and exact shared-fret handover points; existing comparisons retained.
 6. [ ] Theory Propagation — custom alterations update every connected view consistently.
 7. [ ] Voice-Leading Analyzer — track common tones and movement between chords.
 8. [ ] Advanced Harmony Lab — upper structures, shell voicings, rootless chords, altered harmony.

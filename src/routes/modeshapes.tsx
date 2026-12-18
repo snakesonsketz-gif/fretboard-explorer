@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { AppShell } from "@/components/AppShell";
+import { CagedShowcase } from "@/components/CagedShowcase";
 import { Neck, type NeckDot } from "@/components/Neck";
 import { pluck } from "@/lib/audio";
 import { CAGED_ORDER, MODE_INFO, type CagedForm } from "@/lib/caged";
@@ -127,6 +128,8 @@ function ModeShapesPage() {
             ) : <span>D string by default</span>}
           </div>
         </section>
+
+        <CagedShowcase tonic={tonic} mode={modeId} modeName={NAME[modeId]!} onPick={setFormPick} onTap={hear} />
 
         <section className="panel space-y-3 p-3 sm:p-4" data-testid="mode-comparison">
           <h3 className="font-display text-lg font-black">Compare modes</h3>
